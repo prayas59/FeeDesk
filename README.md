@@ -1,6 +1,6 @@
 # FeeDesk
 
-For the exam reviewer, see [SUBMISSION.md](SUBMISSION.md) for the quick start, demo accounts and verification commands.
+For the shortest setup, see [INSTRUCTIONS.md](INSTRUCTIONS.md). The [submission guide](SUBMISSION.md) includes the full walkthrough.
 
 A multi-school fee collection workspace with NestJS, Next.js, MongoDB, Mongoose and strict TypeScript. The gateway is simulated locally. No real money or card data is involved.
 
