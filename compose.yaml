@@ -1,0 +1,141 @@
+services:
+  mongo:
+    image: mongo:8.0
+    command: ['mongod', '--replSet', 'rs0', '--bind_ip_all']
+    ports:
+      - '127.0.0.1:27017:27017'
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test:
+        ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mongo-init:
+    image: mongo:8.0
+    depends_on:
+      mongo:
+        condition: service_healthy
+    entrypoint: ['/bin/bash', '-c']
+    command:
+      - |
+        mongosh --host mongo:27017 --quiet --eval '
+          try {
+            rs.status();
+          } catch (error) {
+            if (error.codeName === "NotYetInitialized") {
+              rs.initiate({_id: "rs0", members: [{_id: 0, host: "mongo:27017"}]});
+            } else { throw error; }
+          }
+        ' || exit 1
+        until mongosh --host mongo:27017 --quiet --eval 'if (!db.hello().isWritablePrimary) quit(1)' ; do sleep 2; done
+    restart: 'no'
+
+  api:
+    build:
+      context: .
+      target: api
+    environment:
+      NODE_ENV: development
+      JWT_SECRET: ${JWT_SECRET:-feedesk-local-development-only-change-before-deployment-0123456789}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-feedesk-local-development-only-webhook-secret-0123456789}
+      JWT_TTL_SECONDS: ${JWT_TTL_SECONDS:-3600}
+      API_PORT: 3001
+      MONGODB_URI: mongodb://mongo:27017/feedesk?replicaSet=rs0
+      MONGODB_DB_NAME: feedesk
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
+    ports:
+      - '127.0.0.1:3001:3001'
+    depends_on:
+      mongo-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3001/api/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build:
+      context: .
+      target: web
+    environment:
+      API_INTERNAL_URL: http://api:3001
+      API_DOCS_PUBLIC_URL: ${API_DOCS_PUBLIC_URL:-http://localhost:3001/api/docs}
+    ports:
+      - '127.0.0.1:3000:3000'
+    depends_on:
+      api:
+        condition: service_healthy
+
+  api-tests:
+    profiles: ['test']
+    build:
+      context: .
+      target: api-tests
+    environment:
+      NODE_ENV: test
+      JWT_SECRET: feedesk-local-development-only-test-secret-0123456789abcdef
+      WEBHOOK_SECRET: feedesk-local-development-only-webhook-test-secret-0123456789
+      MONGODB_URI: mongodb://mongo:27017/?replicaSet=rs0
+      SWAGGER_ENABLED: 'true'
+    depends_on:
+      mongo-init:
+        condition: service_completed_successfully
+
+  seed-platform:
+    profiles: ['tools']
+    build:
+      context: .
+      target: api
+    command: ['npm', 'run', 'seed:platform', '-w', '@feedesk/api']
+    environment:
+      NODE_ENV: development
+      MONGODB_URI: mongodb://mongo:27017/feedesk?replicaSet=rs0
+      JWT_SECRET: ${JWT_SECRET:-feedesk-local-development-only-change-before-deployment-0123456789}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-feedesk-local-development-only-webhook-secret-0123456789}
+      SEED_PLATFORM_EMAIL: ${SEED_PLATFORM_EMAIL:-platform@feedesk.local}
+      SEED_PLATFORM_PASSWORD: ${SEED_PLATFORM_PASSWORD:-}
+    depends_on:
+      mongo-init:
+        condition: service_completed_successfully
+
+  seed-demo:
+    profiles: ['tools']
+    build:
+      context: .
+      target: api
+    command:
+      [
+        'npm',
+        'run',
+        'seed:demo',
+        '-w',
+        '@feedesk/api',
+        '--',
+        '--invoices',
+        '10',
+      ]
+    environment:
+      NODE_ENV: development
+      MONGODB_URI: mongodb://mongo:27017/feedesk?replicaSet=rs0
+      JWT_SECRET: ${JWT_SECRET:-feedesk-local-development-only-change-before-deployment-0123456789}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-feedesk-local-development-only-webhook-secret-0123456789}
+      SEED_PLATFORM_EMAIL: ${SEED_PLATFORM_EMAIL:-platform@feedesk.local}
+      SEED_PLATFORM_PASSWORD: ${SEED_PLATFORM_PASSWORD:-}
+      SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-}
+    depends_on:
+      mongo-init:
+        condition: service_completed_successfully
+
+volumes:
+  mongo-data:

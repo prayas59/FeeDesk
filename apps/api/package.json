@@ -1,0 +1,38 @@
+{
+  "name": "@feedesk/api",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "npm run build && concurrently -k \"tsc -p tsconfig.build.json --watch --preserveWatchOutput\" \"node --watch dist/main.js\"",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit -p tsconfig.build.json",
+    "test:integration": "npm run build && node --test --test-concurrency=1 test/*.test.cjs",
+    "seed:platform": "node dist/scripts/seed-platform.js",
+    "test:load": "npm run build && node --test test/invoice-pagination.load.cjs",
+    "seed:demo": "node dist/scripts/seed-demo.js",
+    "recover:platform": "node dist/scripts/recover-platform.js"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.2.14",
+    "@nestjs/config": "^4.0.4",
+    "@nestjs/core": "^11.2.14",
+    "@nestjs/jwt": "^11.0.2",
+    "@nestjs/mongoose": "^11.0.4",
+    "@nestjs/platform-express": "^11.2.14",
+    "@nestjs/swagger": "^11.4.8",
+    "@nestjs/throttler": "^6.8.0",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1",
+    "cookie-parser": "^1.4.7",
+    "helmet": "^9.0.0",
+    "mongoose": "^9.13.6",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@types/cookie-parser": "^1.4.10",
+    "@types/express": "^5.0.6",
+    "@types/node": "^24.19.5"
+  }
+}
